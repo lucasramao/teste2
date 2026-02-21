@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Diagnóstico Organizacional - Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f3f4f6; min-height: 100vh; font-size: 14px; }
+        .header { background: white; border-bottom: 1px solid #e5e7eb; position: sticky; top: 0; z-index: 100; }
+        .header-content { max-width: 1200px; margin: 0 auto; padding: 0 20px; display: flex; align-items: center; justify-content: space-between; height: 56px; }
+        .header-title { display: flex; align-items: center; gap: 10px; }
+        .header-title svg { width: 28px; height: 28px; color: #3B82F6; }
+        .header-title h1 { font-size: 18px; font-weight: 600; color: #111827; }
+        .badge { background: #e0e7ff; color: #3730a3; padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: 500; }
+        .tabs-container { max-width: 1200px; margin: 0 auto; padding: 16px 20px; }
+        .tabs-nav { display: flex; gap: 4px; margin-bottom: 16px; background: #e5e7eb; padding: 3px; border-radius: 8px; }
+        .tab-btn { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 16px; border: none; background: transparent; border-radius: 6px; font-size: 13px; font-weight: 500; cursor: pointer; transition: all 0.2s; color: #6B7280; }
+        .tab-btn:hover { background: #d1d5db; }
+        .tab-btn.active { background: white; color: #3B82F6; box-shadow: 0 1px 2px rgba(0,0,0,0.1); }
+        .tab-btn svg { width: 16px; height: 16px; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        .filter-section { background: white; border-radius: 8px; padding: 14px; margin-bottom: 16px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+        .filter-header { display: flex; align-items: center; gap: 6px; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid #f3f4f6; }
+        .filter-header svg { width: 16px; height: 16px; color: #6B7280; }
+        .filter-header span { font-size: 13px; font-weight: 600; color: #374151; }
+        .filter-grid { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+        .filter-group { display: flex; flex-direction: column; gap: 4px; min-width: 150px; }
+        .filter-label { font-size: 11px; font-weight: 600; color: #6B7280; text-transform: uppercase; }
+        .filter-select { padding: 6px 10px; border: 1px solid #e5e7eb; border-radius: 6px; font-size: 13px; color: #374151; background: white; cursor: pointer; }
+        .filter-select:focus { outline: none; border-color: #3B82F6; }
+        .filter-btn { padding: 6px 14px; border: none; border-radius: 6px; font-size: 13px; font-weight: 500; cursor: pointer; background: #f3f4f6; color: #374151; }
+        .filter-btn:hover { background: #e5e7eb; }
+        .active-filters { display: none; flex-wrap: wrap; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid #f3f4f6; }
+        .active-filters.show { display: flex; }
+        .active-filter-tag { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; background: #e0e7ff; color: #3730a3; border-radius: 4px; font-size: 12px; }
+        .active-filter-tag button { background: none; border: none; color: #3730a3; cursor: pointer; padding: 0; font-size: 14px; line-height: 1; }
+        .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+        @media (max-width: 900px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+        @media (max-width: 500px) { .kpi-grid { grid-template-columns: 1fr; } }
+        .kpi-card { background: white; border-radius: 8px; padding: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); border-left: 3px solid; }
+        .kpi-card.blue { border-left-color: #3B82F6; }
+        .kpi-card.green { border-left-color: #10B981; }
+        .kpi-card.amber { border-left-color: #F59E0B; }
+        .kpi-card.red { border-left-color: #EF4444; }
+        .kpi-label { font-size: 12px; color: #6B7280; margin-bottom: 2px; }
+        .kpi-value { font-size: 24px; font-weight: 700; color: #111827; }
+        .kpi-suffix { font-size: 14px; color: #9CA3AF; }
+        .summary-stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 16px; }
+        @media (max-width: 900px) { .summary-stats { grid-template-columns: repeat(3, 1fr); } }
+        @media (max-width: 500px) { .summary-stats { grid-template-columns: repeat(2, 1fr); } }
+        .stat-item { background: white; border-radius: 6px; padding: 10px; text-align: center; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+        .stat-label { font-size: 11px; color: #6B7280; margin-bottom: 2px; }
+        .stat-value { font-size: 16px; font-weight: 600; color: #111827; }
+        .chart-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-bottom: 16px; }
+        @media (max-width: 900px) { .chart-grid { grid-template-columns: 1fr; } }
+        .chart-card { background: white; border-radius: 8px; padding: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+        .chart-card.full-width { grid-column: 1 / -1; }
+        .chart-title { font-size: 14px; font-weight: 600; color: #111827; margin-bottom: 2px; }
+        .chart-subtitle { font-size: 12px; color: #6B7280; margin-bottom: 10px; }
+        .chart-container { position: relative; height: 220px; }
+        .chart-container.large { height: 280px; }
+        .cohesion-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
+        @media (max-width: 700px) { .cohesion-grid { grid-template-columns: 1fr; } }
+        .cohesion-card { border-radius: 8px; padding: 14px; display: flex; align-items: center; gap: 12px; }
+        .cohesion-card.blue { background: #eff6ff; border: 1px solid #bfdbfe; }
+        .cohesion-card.green { background: #ecfdf5; border: 1px solid #a7f3d0; }
+        .cohesion-card.amber { background: #fffbeb; border: 1px solid #fde68a; }
+        .cohesion-icon { width: 32px; height: 32px; }
+        .cohesion-label { font-size: 12px; margin-bottom: 2px; }
+        .cohesion-value { font-size: 18px; font-weight: 700; }
+        .network-container { background: linear-gradient(135deg, #f8fafc, #f1f5f9); border-radius: 8px; height: 300px; position: relative; overflow: hidden; }
+        .network-svg { width: 100%; height: 100%; }
+        .comparison-section { background: white; border-radius: 8px; padding: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); margin-bottom: 16px; }
+        .comparison-title { font-size: 14px; font-weight: 600; margin-bottom: 10px; }
+        .comparison-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        .comparison-table th, .comparison-table td { padding: 8px 10px; text-align: left; border-bottom: 1px solid #f3f4f6; }
+        .comparison-table th { background: #f9fafb; font-size: 11px; font-weight: 600; color: #6B7280; text-transform: uppercase; }
+        .status-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+        @media (max-width: 700px) { .status-grid { grid-template-columns: repeat(2, 1fr); } }
+        .status-card { background: white; border-radius: 8px; padding: 12px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); border-left: 3px solid; }
+        .status-card.green { border-left-color: #10B981; }
+        .status-card.amber { border-left-color: #F59E0B; }
+        .status-card.red { border-left-color: #EF4444; }
+        .status-card.gray { border-left-color: #9CA3AF; }
+        .status-header { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+        .status-icon { width: 16px; height: 16px; }
+        .status-label { font-size: 12px; color: #6B7280; }
+        .status-value { font-size: 20px; font-weight: 700; }
+        .financial-card { background: linear-gradient(135deg, #3B82F6, #2563eb); color: white; border-radius: 8px; padding: 16px; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; }
+        .financial-left { display: flex; align-items: center; gap: 12px; }
+        .financial-icon { width: 36px; height: 36px; }
+        .financial-label { font-size: 12px; opacity: 0.9; }
+        .financial-value { font-size: 24px; font-weight: 700; }
+        .filters-card { background: white; border-radius: 8px; padding: 12px; margin-bottom: 16px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        .filter-group-inline { display: flex; gap: 4px; flex-wrap: wrap; }
+        .filter-btn-inline { padding: 5px 12px; border: 1px solid #e5e7eb; background: white; border-radius: 4px; font-size: 12px; cursor: pointer; }
+        .filter-btn-inline:hover { background: #f3f4f6; }
+        .filter-btn-inline.active { background: #3B82F6; color: white; border-color: #3B82F6; }
+        .table-container { background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,0.05); margin-bottom: 16px; overflow-x: auto; max-height: 400px; }
+        .action-table { width: 100%; border-collapse: collapse; min-width: 800px; font-size: 13px; }
+        .action-table th { background: #f9fafb; padding: 10px 12px; text-align: left; font-size: 11px; font-weight: 600; color: #6B7280; text-transform: uppercase; border-bottom: 1px solid #e5e7eb; position: sticky; top: 0; }
+        .action-table td { padding: 10px 12px; border-bottom: 1px solid #f3f4f6; }
+        .action-table tr:hover { background: #f9fafb; }
+        .truncate { max-width: 180px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .badge-priority { padding: 2px 8px; border-radius: 4px; font-size: 10px; font-weight: 600; color: white; }
+        .badge-priority.alta { background: #EF4444; }
+        .badge-priority.media { background: #F59E0B; }
+        .badge-status { padding: 2px 8px; border-radius: 4px; font-size: 10px; font-weight: 600; color: white; }
+        .badge-status.concluida { background: #10B981; }
+        .badge-status.andamento { background: #F59E0B; }
+        .badge-status.atrasado { background: #EF4444; }
+        .badge-status.nao-iniciado { background: #6B7280; }
+        .progress-section { background: white; border-radius: 8px; padding: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+        .progress-title { font-size: 14px; font-weight: 600; margin-bottom: 12px; }
+        .progress-item { margin-bottom: 10px; }
+        .progress-header { display: flex; justify-content: space-between; margin-bottom: 4px; font-size: 12px; color: #6B7280; }
+        .progress-bar { height: 6px; background: #e5e7eb; border-radius: 3px; overflow: hidden; }
+        .progress-fill { height: 100%; border-radius: 3px; }
+        .progress-fill.green { background: #10B981; }
+        .progress-fill.amber { background: #F59E0B; }
+        .progress-fill.red { background: #EF4444; }
+        .footer { background: white; border-top: 1px solid #e5e7eb; padding: 12px 20px; text-align: center; color: #6B7280; font-size: 12px; margin-top: 20px; }
+        .filter-info { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 6px; padding: 8px 12px; margin-top: 10px; display: flex; align-items: center; gap: 8px; font-size: 12px; color: #1e40af; }
+        .filter-info svg { width: 16px; height: 16px; flex-shrink: 0; }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div class="header-content">
+            <div class="header-title">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+                <h1>Diagnóstico Organizacional</h1>
+            </div>
+            <span class="badge" id="respondentCount">101 respondentes</span>
+        </div>
+    </header>
+
+    <div class="tabs-container">
+        <nav class="tabs-nav">
+            <button class="tab-btn active" data-tab="dashboard">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
+                DASHBOARD
+            </button>
+            <button class="tab-btn" data-tab="sociogram">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+                SOCIOGRAMA
+            </button>
+            <button class="tab-btn" data-tab="action-plan">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+                PLANO DE AÇÃO
+            </button>
+        </nav>
+
+        <!-- Dashboard Tab -->
+        <div id="dashboard" class="tab-content active">
+            <div class="filter-section">
+                <div class="filter-header">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/></svg>
+                    <span>Filtros (combine múltiplos para cruzar dados)</span>
+                </div>
+                <div class="filter-grid">
+                    <div class="filter-group">
+                        <label class="filter-label">Faixa Etária</label>
+                        <select class="filter-select" id="filterFaixaEtaria">
+                            <option value="all">Todas</option>
+                            <option value="Geração Z">Geração Z (18-28)</option>
+                            <option value="Geração Y">Geração Y (29-44)</option>
+                            <option value="Geração X">Geração X (45-60)</option>
+                            <option value="Baby Boomer">Baby Boomer (61+)</option>
+                        </select>
+                    </div>
+                    <div class="filter-group">
+                        <label class="filter-label">Sexo</label>
+                        <select class="filter-select" id="filterSexo">
+                            <option value="all">Todos</option>
+                            <option value="Feminino">Feminino</option>
+                            <option value="Masculino">Masculino</option>
+                        </select>
+                    </div>
+                    <div class="filter-group">
+                        <label class="filter-label">Tempo Empresa</label>
+                        <select class="filter-select" id="filterTempo">
+                            <option value="all">Todos</option>
+                            <option value="Até 6 meses">Até 6 meses</option>
+                            <option value="7m-1ano">7m - 1 ano</option>
+                            <option value="1-3 anos">1-3 anos</option>
+                            <option value="3-5 anos">3-5 anos</option>
+                            <option value="5+ anos">5+ anos</option>
+                        </select>
+                    </div>
+                    <button class="filter-btn" onclick="clearDashboardFilters()">Limpar</button>
+                </div>
+                <div class="active-filters" id="activeFilters"></div>
+                <div class="filter-info" id="filterInfo" style="display: none;">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    <span id="filterInfoText"></span>
+                </div>
+            </div>
+
+            <div class="kpi-grid">
+                <div class="kpi-card blue"><p class="kpi-label">Respondentes</p><p class="kpi-value" id="kpiTotal">101</p></div>
+                <div class="kpi-card green"><p class="kpi-label">Motivação</p><p class="kpi-value" id="kpiMotivacao">7.96<span class="kpi-suffix">/10</span></p></div>
+                <div class="kpi-card amber"><p class="kpi-label">Justiça Org.</p><p class="kpi-value" id="kpiJustica">3.10<span class="kpi-suffix">/5</span></p></div>
+                <div class="kpi-card red"><p class="kpi-label">Coesão</p><p class="kpi-value" id="kpiCoesao">3.48<span class="kpi-suffix">/5</span></p></div>
+            </div>
+
+            <div class="summary-stats">
+                <div class="stat-item"><p class="stat-label">Apoio</p><p class="stat-value" id="statApoio">3.31</p></div>
+                <div class="stat-item"><p class="stat-label">Recompensa</p><p class="stat-value" id="statRecompensa">3.13</p></div>
+                <div class="stat-item"><p class="stat-label">Conforto</p><p class="stat-value" id="statConforto">3.50</p></div>
+                <div class="stat-item"><p class="stat-label">Controle</p><p class="stat-value" id="statControle">3.29</p></div>
+                <div class="stat-item"><p class="stat-label">Foco Sit.</p><p class="stat-value" id="statFoco">2.89</p></div>
+            </div>
+
+            <div class="chart-grid">
+                <div class="chart-card">
+                    <h3 class="chart-title">Faixa Etária</h3>
+                    <p class="chart-subtitle">Distribuição por geração</p>
+                    <div class="chart-container"><canvas id="faixaEtariaChart"></canvas></div>
+                </div>
+                <div class="chart-card">
+                    <h3 class="chart-title">Sexo</h3>
+                    <p class="chart-subtitle">Distribuição</p>
+                    <div class="chart-container"><canvas id="sexoChart"></canvas></div>
+                </div>
+            </div>
+
+            <div class="chart-card full-width">
+                <h3 class="chart-title">Métricas Organizacionais</h3>
+                <p class="chart-subtitle">Azul: Grupo filtrado | Cinza: Média geral</p>
+                <div class="chart-container large"><canvas id="radarChart"></canvas></div>
+            </div>
+
+            <div class="chart-card full-width">
+                <h3 class="chart-title">Dimensões</h3>
+                <p class="chart-subtitle">Verde ≥3.5 | Amarelo ≥3.0 | Vermelho &lt;3.0</p>
+                <div class="chart-container"><canvas id="dimensionsChart"></canvas></div>
+            </div>
+        </div>
+
+        <!-- Sociogram Tab -->
+        <div id="sociogram" class="tab-content">
+            <div class="filter-section">
+                <div class="filter-header">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/></svg>
+                    <span>Filtros</span>
+                </div>
+                <div class="filter-grid">
+                    <div class="filter-group">
+                        <label class="filter-label">Agrupar por</label>
+                        <select class="filter-select" id="socioGroupBy">
+                            <option value="faixaEtaria">Faixa Etária</option>
+                            <option value="tempo">Tempo Empresa</option>
+                            <option value="sexo">Sexo</option>
+                        </select>
+                    </div>
+                    <div class="filter-group">
+                        <label class="filter-label">Métrica</label>
+                        <select class="filter-select" id="socioMetric">
+                            <option value="coesao">Coesão</option>
+                            <option value="motivacao">Motivação</option>
+                            <option value="justica">Justiça</option>
+                            <option value="apoio">Apoio</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="cohesion-grid">
+                <div class="cohesion-card blue">
+                    <svg class="cohesion-icon" fill="none" stroke="#2563eb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></svg>
+                    <div><p class="cohesion-label" style="color: #2563eb;" id="socioMetricLabel">Score</p><p class="cohesion-value" style="color: #1d4ed8;" id="socioMetricValue">3.48/5</p></div>
+                </div>
+                <div class="cohesion-card green">
+                    <svg class="cohesion-icon" fill="none" stroke="#059669" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+                    <div><p class="cohesion-label" style="color: #059669;">Nível</p><p class="cohesion-value" style="color: #047857;" id="socioIntegrationLevel">Moderado</p></div>
+                </div>
+                <div class="cohesion-card amber">
+                    <svg class="cohesion-icon" fill="none" stroke="#d97706" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101"/></svg>
+                    <div><p class="cohesion-label" style="color: #d97706;">Grupos</p><p class="cohesion-value" style="color: #b45309;" id="socioGroupCount">4</p></div>
+                </div>
+            </div>
+
+            <div class="chart-card full-width">
+                <h3 class="chart-title">Mapa de Relações</h3>
+                <div class="network-container"><svg class="network-svg" viewBox="0 0 600 400" id="networkSvg"></svg></div>
+            </div>
+
+            <div class="chart-grid">
+                <div class="chart-card">
+                    <h3 class="chart-title" id="socioBarTitle">Por Grupo</h3>
+                    <div class="chart-container"><canvas id="socioBarChart"></canvas></div>
+                </div>
+                <div class="chart-card">
+                    <h3 class="chart-title">Por Tempo</h3>
+                    <div class="chart-container"><canvas id="socioLineChart"></canvas></div>
+                </div>
+            </div>
+
+            <div class="comparison-section">
+                <h3 class="comparison-title">Detalhamento</h3>
+                <table class="comparison-table">
+                    <thead><tr><th>Grupo</th><th>Qtd</th><th>Valor</th><th>vs Média</th></tr></thead>
+                    <tbody id="comparisonTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Action Plan Tab -->
+        <div id="action-plan" class="tab-content">
+            <div class="status-grid">
+                <div class="status-card green"><div class="status-header"><svg class="status-icon" fill="none" stroke="#10B981" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg><span class="status-label">Concluídas</span></div><p class="status-value" style="color: #10B981;">1</p></div>
+                <div class="status-card amber"><div class="status-header"><svg class="status-icon" fill="none" stroke="#F59E0B" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg><span class="status-label">Andamento</span></div><p class="status-value" style="color: #F59E0B;">4</p></div>
+                <div class="status-card red"><div class="status-header"><svg class="status-icon" fill="none" stroke="#EF4444" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg><span class="status-label">Atrasadas</span></div><p class="status-value" style="color: #EF4444;">1</p></div>
+                <div class="status-card gray"><div class="status-header"><svg class="status-icon" fill="none" stroke="#9CA3AF" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg><span class="status-label">Não Iniciadas</span></div><p class="status-value" style="color: #6B7280;">7</p></div>
+            </div>
+
+            <div class="financial-card">
+                <div class="financial-left">
+                    <svg class="financial-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    <div><p class="financial-label">Investimento Total</p><p class="financial-value">R$ 91.640</p></div>
+                </div>
+                <div style="text-align: right;"><p class="financial-label">Ações</p><p class="financial-value" style="font-size: 20px;">13</p></div>
+            </div>
+
+            <div class="filters-card">
+                <span style="font-size: 12px; font-weight: 500; color: #374151;">Status:</span>
+                <div class="filter-group-inline" id="statusFilters">
+                    <button class="filter-btn-inline active" data-status="all">Todos</button>
+                    <button class="filter-btn-inline" data-status="Concluída">Concluída</button>
+                    <button class="filter-btn-inline" data-status="Andamento">Andamento</button>
+                    <button class="filter-btn-inline" data-status="Atrasado">Atrasado</button>
+                    <button class="filter-btn-inline" data-status="Não iniciado">Não iniciado</button>
+                </div>
+                <span style="font-size: 12px; font-weight: 500; color: #374151; margin-left: 12px;">Prioridade:</span>
+                <div class="filter-group-inline" id="priorityFilters">
+                    <button class="filter-btn-inline active" data-priority="all">Todas</button>
+                    <button class="filter-btn-inline" data-priority="ALTA">ALTA</button>
+                    <button class="filter-btn-inline" data-priority="MÉDIA">MÉDIA</button>
+                </div>
+            </div>
+
+            <div class="table-container">
+                <table class="action-table">
+                    <thead><tr><th>#</th><th>O Que</th><th>Prioridade</th><th>Responsável</th><th>Início</th><th>Entrega</th><th>R$</th><th>Status</th></tr></thead>
+                    <tbody id="tableBody"></tbody>
+                </table>
+            </div>
+
+            <div class="progress-section">
+                <h3 class="progress-title">Progresso</h3>
+                <div class="progress-item"><div class="progress-header"><span>Concluídas</span><span>1/13</span></div><div class="progress-bar"><div class="progress-fill green" style="width: 7.7%;"></div></div></div>
+                <div class="progress-item"><div class="progress-header"><span>Andamento</span><span>4/13</span></div><div class="progress-bar"><div class="progress-fill amber" style="width: 30.8%;"></div></div></div>
+                <div class="progress-item"><div class="progress-header"><span>Atrasadas</span><span>1/13</span></div><div class="progress-bar"><div class="progress-fill red" style="width: 7.7%;"></div></div></div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="footer">Diagnóstico Organizacional • 2025</footer>
+
+    <script>
+        // ============================================
+        // DADOS COMPLETOS - Cada combinação
+        // ============================================
+        
+        // Dados por Faixa Etária
+        const dataFaixaEtaria = {
+            'Geração Z': { count: 12, motivacao: 8.00, coesao: 3.51, justica: 3.22, apoio: 3.35, recompensa: 3.18, conforto: 3.55, controle: 3.32 },
+            'Geração Y': { count: 46, motivacao: 7.91, coesao: 3.51, justica: 3.08, apoio: 3.28, recompensa: 3.10, conforto: 3.48, controle: 3.26 },
+            'Geração X': { count: 33, motivacao: 7.76, coesao: 3.48, justica: 3.12, apoio: 3.35, recompensa: 3.15, conforto: 3.52, controle: 3.30 },
+            'Baby Boomer': { count: 10, motivacao: 8.80, coesao: 3.24, justica: 3.18, apoio: 3.42, recompensa: 3.22, conforto: 3.58, controle: 3.38 }
+        };
+
+        // Dados por Sexo
+        const dataSexo = {
+            'Feminino': { count: 77, motivacao: 7.92, coesao: 3.50, justica: 3.08, apoio: 3.30, recompensa: 3.12, conforto: 3.52, controle: 3.28 },
+            'Masculino': { count: 24, motivacao: 8.08, coesao: 3.42, justica: 3.15, apoio: 3.35, recompensa: 3.15, conforto: 3.45, controle: 3.32 }
+        };
+
+        // Dados por Tempo
+        const dataTempo = {
+            'Até 6 meses': { count: 21, motivacao: 8.20, coesao: 3.65, justica: 3.44, apoio: 3.52, recompensa: 3.28, conforto: 3.62, controle: 3.20 },
+            '7m-1ano': { count: 15, motivacao: 8.05, coesao: 3.70, justica: 3.13, apoio: 3.40, recompensa: 3.18, conforto: 3.55, controle: 3.28 },
+            '1-3 anos': { count: 21, motivacao: 7.85, coesao: 3.31, justica: 2.87, apoio: 3.15, recompensa: 2.98, conforto: 3.38, controle: 3.35 },
+            '3-5 anos': { count: 9, motivacao: 7.60, coesao: 3.11, justica: 2.80, apoio: 3.08, recompensa: 2.92, conforto: 3.32, controle: 3.42 },
+            '5+ anos': { count: 35, motivacao: 7.88, coesao: 3.47, justica: 3.10, apoio: 3.35, recompensa: 3.18, conforto: 3.52, controle: 3.30 }
+        };
+
+        // ============================================
+        // DADOS CRUZADOS - Faixa Etária x Sexo
+        // ============================================
+        const dataCruzada = {
+            'Geração Z-Feminino': { count: 9, motivacao: 8.05, coesao: 3.52, justica: 3.20, apoio: 3.32, recompensa: 3.15, conforto: 3.58, controle: 3.30 },
+            'Geração Z-Masculino': { count: 3, motivacao: 7.85, coesao: 3.48, justica: 3.28, apoio: 3.45, recompensa: 3.25, conforto: 3.48, controle: 3.38 },
+            'Geração Y-Feminino': { count: 35, motivacao: 7.88, coesao: 3.52, justica: 3.05, apoio: 3.25, recompensa: 3.08, conforto: 3.50, controle: 3.25 },
+            'Geração Y-Masculino': { count: 11, motivacao: 8.02, coesao: 3.48, justica: 3.15, apoio: 3.35, recompensa: 3.15, conforto: 3.42, controle: 3.30 },
+            'Geração X-Feminino': { count: 25, motivacao: 7.72, coesao: 3.50, justica: 3.10, apoio: 3.32, recompensa: 3.12, conforto: 3.55, controle: 3.32 },
+            'Geração X-Masculino': { count: 8, motivacao: 7.88, coesao: 3.42, justica: 3.18, apoio: 3.42, recompensa: 3.22, conforto: 3.45, controle: 3.25 },
+            'Baby Boomer-Feminino': { count: 8, motivacao: 8.90, coesao: 3.22, justica: 3.15, apoio: 3.45, recompensa: 3.25, conforto: 3.62, controle: 3.42 },
+            'Baby Boomer-Masculino': { count: 2, motivacao: 8.40, coesao: 3.30, justica: 3.25, apoio: 3.35, recompensa: 3.15, conforto: 3.48, controle: 3.28 }
+        };
+
+        // Média geral
+        const overallData = { count: 101, motivacao: 7.96, coesao: 3.48, justica: 3.10, apoio: 3.31, recompensa: 3.13, conforto: 3.50, controle: 3.29 };
+
+        const actionData = [
+            { item: 1, oQue: "Pesquisa de clima organizacional", prioridade: "ALTA", responsavel: "RH", inicio: "05/09", entrega: "21/09", valor: 2000, status: "Concluída" },
+            { item: 2, oQue: "Canal comunicação com líderes", prioridade: "ALTA", responsavel: "RH", inicio: "23/09", entrega: "-", valor: 720, status: "Andamento" },
+            { item: 3, oQue: "Política de promoções", prioridade: "ALTA", responsavel: "Diretoria", inicio: "06/10", entrega: "06/12", valor: 12000, status: "Andamento" },
+            { item: 4, oQue: "Programa de feedback", prioridade: "ALTA", responsavel: "Gestores", inicio: "17/10", entrega: "06/12", valor: 720, status: "Atrasado" },
+            { item: 5, oQue: "Treinamento liderança", prioridade: "ALTA", responsavel: "Consultoria", inicio: "24/10", entrega: "30/04", valor: 60000, status: "Não iniciado" },
+            { item: 6, oQue: "Comitê de ética", prioridade: "MÉDIA", responsavel: "CEO", inicio: "06/02", entrega: "06/04", valor: 1000, status: "Não iniciado" },
+            { item: 7, oQue: "Encontros de integração", prioridade: "MÉDIA", responsavel: "RH", inicio: "06/10", entrega: "30/04", valor: 6000, status: "Não iniciado" },
+            { item: 8, oQue: "Indicadores de clima", prioridade: "ALTA", responsavel: "RH", inicio: "06/10", entrega: "-", valor: 600, status: "Não iniciado" },
+            { item: 9, oQue: "Capacitação CNV", prioridade: "ALTA", responsavel: "RH", inicio: "01/11", entrega: "13/03", valor: 2000, status: "Andamento" },
+            { item: 10, oQue: "Programa coesão", prioridade: "ALTA", responsavel: "RH", inicio: "01/11", entrega: "13/03", valor: 0, status: "Andamento" },
+            { item: 11, oQue: "Política de propósito", prioridade: "MÉDIA", responsavel: "RH", inicio: "10/12", entrega: "25/02", valor: 600, status: "Não iniciado" },
+            { item: 12, oQue: "Feedback assertivo", prioridade: "ALTA", responsavel: "RH", inicio: "20/11", entrega: "15/12", valor: 5000, status: "Não iniciado" },
+            { item: 13, oQue: "Revisar promoção", prioridade: "ALTA", responsavel: "RH", inicio: "20/10", entrega: "30/11", valor: 0, status: "Não iniciado" }
+        ];
+
+        let faixaEtariaChart, sexoChart, radarChart, dimensionsChart, socioBarChart, socioLineChart;
+        let dashboardFilters = { faixaEtaria: 'all', sexo: 'all', tempo: 'all' };
+
+        document.addEventListener('DOMContentLoaded', function() {
+            // Tab navigation
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const tabId = this.dataset.tab;
+                    document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+                    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+                    document.getElementById(tabId).classList.add('active');
+                    this.classList.add('active');
+                    if (tabId === 'sociogram') { setTimeout(() => { initSociogramCharts(); updateSociogram(); }, 50); }
+                });
+            });
+
+            // Dashboard filters
+            const filterMapping = {
+                'filterFaixaEtaria': 'faixaEtaria',
+                'filterSexo': 'sexo',
+                'filterTempo': 'tempo'
+            };
+            Object.keys(filterMapping).forEach(id => {
+                document.getElementById(id).addEventListener('change', function() {
+                    dashboardFilters[filterMapping[id]] = this.value;
+                    updateDashboard();
+                });
+            });
+
+            initDashboardCharts();
+            initSociogramControls();
+            initActionPlanFilters();
+            renderActionTable();
+        });
+
+        function clearDashboardFilters() {
+            dashboardFilters = { faixaEtaria: 'all', sexo: 'all', tempo: 'all' };
+            document.getElementById('filterFaixaEtaria').value = 'all';
+            document.getElementById('filterSexo').value = 'all';
+            document.getElementById('filterTempo').value = 'all';
+            updateDashboard();
+        }
+
+        // ============================================
+        // LÓGICA DE FILTROS CORRIGIDA
+        // ============================================
+        function getFilteredMetrics() {
+            const f = dashboardFilters;
+            const activeFilters = [];
+            if (f.faixaEtaria !== 'all') activeFilters.push({ type: 'faixaEtaria', value: f.faixaEtaria });
+            if (f.sexo !== 'all') activeFilters.push({ type: 'sexo', value: f.sexo });
+            if (f.tempo !== 'all') activeFilters.push({ type: 'tempo', value: f.tempo });
+
+            // Sem filtros = dados gerais
+            if (activeFilters.length === 0) {
+                return { ...overallData, filterCount: 0 };
+            }
+
+            // Um filtro = dados diretos da categoria
+            if (activeFilters.length === 1) {
+                const filter = activeFilters[0];
+                let source;
+                if (filter.type === 'faixaEtaria') source = dataFaixaEtaria;
+                else if (filter.type === 'sexo') source = dataSexo;
+                else if (filter.type === 'tempo') source = dataTempo;
+                
+                if (source && source[filter.value]) {
+                    return { ...source[filter.value], filterCount: 1 };
+                }
+                return { ...overallData, filterCount: 0 };
+            }
+
+            // ============================================
+            // DOIS OU MAIS FILTROS - USA DADOS CRUZADOS
+            // ============================================
+            
+            // Caso especial: Faixa Etária + Sexo
+            if (activeFilters.length === 2) {
+                const hasFaixa = activeFilters.find(f => f.type === 'faixaEtaria');
+                const hasSexo = activeFilters.find(f => f.type === 'sexo');
+                const hasTempo = activeFilters.find(f => f.type === 'tempo');
+
+                // Cruzamento Faixa Etária + Sexo
+                if (hasFaixa && hasSexo) {
+                    const key = hasFaixa.value + '-' + hasSexo.value;
+                    if (dataCruzada[key]) {
+                        return { ...dataCruzada[key], filterCount: 2 };
+                    }
+                }
+
+                // Cruzamento Faixa Etária + Tempo (estimativa ponderada)
+                if (hasFaixa && hasTempo) {
+                    const feData = dataFaixaEtaria[hasFaixa.value];
+                    const tempoData = dataTempo[hasTempo.value];
+                    if (feData && tempoData) {
+                        // Estimativa: média ponderada pelo tamanho relativo
+                        const feWeight = feData.count / overallData.count;
+                        const tempoWeight = tempoData.count / overallData.count;
+                        const combinedWeight = feWeight * tempoWeight;
+                        const estimatedCount = Math.round(overallData.count * combinedWeight);
+                        
+                        return {
+                            count: Math.max(1, estimatedCount),
+                            motivacao: (feData.motivacao + tempoData.motivacao) / 2,
+                            coesao: (feData.coesao + tempoData.coesao) / 2,
+                            justica: (feData.justica + tempoData.justica) / 2,
+                            apoio: (feData.apoio + tempoData.apoio) / 2,
+                            recompensa: (feData.recompensa + tempoData.recompensa) / 2,
+                            conforto: (feData.conforto + tempoData.conforto) / 2,
+                            controle: (feData.controle + tempoData.controle) / 2,
+                            filterCount: 2
+                        };
+                    }
+                }
+
+                // Cruzamento Sexo + Tempo (estimativa ponderada)
+                if (hasSexo && hasTempo) {
+                    const sexoData = dataSexo[hasSexo.value];
+                    const tempoData = dataTempo[hasTempo.value];
+                    if (sexoData && tempoData) {
+                        const sexoWeight = sexoData.count / overallData.count;
+                        const tempoWeight = tempoData.count / overallData.count;
+                        const combinedWeight = sexoWeight * tempoWeight;
+                        const estimatedCount = Math.round(overallData.count * combinedWeight);
+                        
+                        return {
+                            count: Math.max(1, estimatedCount),
+                            motivacao: (sexoData.motivacao + tempoData.motivacao) / 2,
+                            coesao: (sexoData.coesao + tempoData.coesao) / 2,
+                            justica: (sexoData.justica + tempoData.justica) / 2,
+                            apoio: (sexoData.apoio + tempoData.apoio) / 2,
+                            recompensa: (sexoData.recompensa + tempoData.recompensa) / 2,
+                            conforto: (sexoData.conforto + tempoData.conforto) / 2,
+                            controle: (sexoData.controle + tempoData.controle) / 2,
+                            filterCount: 2
+                        };
+                    }
+                }
+            }
+
+            // Três filtros (estimativa)
+            if (activeFilters.length === 3) {
+                const fe = activeFilters.find(f => f.type === 'faixaEtaria');
+                const sx = activeFilters.find(f => f.type === 'sexo');
+                const tp = activeFilters.find(f => f.type === 'tempo');
+                
+                // Se temos Faixa + Sexo, usamos como base
+                const key = (fe && sx) ? (fe.value + '-' + sx.value) : null;
+                const baseData = key && dataCruzada[key] ? dataCruzada[key] : overallData;
+                const tempoData = tp && dataTempo[tp.value] ? dataTempo[tp.value] : null;
+                
+                if (tempoData) {
+                    const baseWeight = baseData.count / overallData.count;
+                    const tempoWeight = tempoData.count / overallData.count;
+                    const combinedWeight = baseWeight * tempoWeight;
+                    const estimatedCount = Math.round(overallData.count * combinedWeight);
+                    
+                    return {
+                        count: Math.max(1, estimatedCount),
+                        motivacao: (baseData.motivacao + tempoData.motivacao) / 2,
+                        coesao: (baseData.coesao + tempoData.coesao) / 2,
+                        justica: (baseData.justica + tempoData.justica) / 2,
+                        apoio: (baseData.apoio + tempoData.apoio) / 2,
+                        recompensa: (baseData.recompensa + tempoData.recompensa) / 2,
+                        conforto: (baseData.conforto + tempoData.conforto) / 2,
+                        controle: (baseData.controle + tempoData.controle) / 2,
+                        filterCount: 3
+                    };
+                }
+            }
+
+            return { ...overallData, filterCount: 0 };
+        }
+
+        function updateDashboard() {
+            const m = getFilteredMetrics();
+            
+            // Update KPIs
+            document.getElementById('kpiTotal').textContent = m.count;
+            document.getElementById('kpiMotivacao').innerHTML = m.motivacao.toFixed(2) + '<span class="kpi-suffix">/10</span>';
+            document.getElementById('kpiJustica').innerHTML = m.justica.toFixed(2) + '<span class="kpi-suffix">/5</span>';
+            document.getElementById('kpiCoesao').innerHTML = m.coesao.toFixed(2) + '<span class="kpi-suffix">/5</span>';
+            document.getElementById('respondentCount').textContent = m.count + ' resp.';
+
+            // Update stats
+            document.getElementById('statApoio').textContent = m.apoio.toFixed(2);
+            document.getElementById('statRecompensa').textContent = m.recompensa.toFixed(2);
+            document.getElementById('statConforto').textContent = m.conforto.toFixed(2);
+            document.getElementById('statControle').textContent = m.controle.toFixed(2);
+
+            // Update charts
+            if (radarChart) {
+                radarChart.data.datasets[0].data = [m.apoio, m.recompensa, m.conforto, m.controle, m.coesao, 3.22, 3.07, 3.01, 3.06, 3.12, 2.89];
+                radarChart.update();
+            }
+            if (dimensionsChart) {
+                const v = [m.apoio, m.recompensa, m.conforto, m.controle, m.coesao, m.justica];
+                dimensionsChart.data.datasets[0].data = v;
+                dimensionsChart.data.datasets[0].backgroundColor = v.map(x => x >= 3.5 ? '#10B981' : x >= 3 ? '#F59E0B' : '#EF4444');
+                dimensionsChart.update();
+            }
+
+            // Update filter display
+            const container = document.getElementById('activeFilters');
+            const infoBox = document.getElementById('filterInfo');
+            const active = Object.entries(dashboardFilters).filter(([k, v]) => v !== 'all');
+            const labels = { faixaEtaria: 'Idade', sexo: 'Sexo', tempo: 'Tempo' };
+            
+            container.classList.toggle('show', active.length > 0);
+            
+            if (active.length > 0) {
+                container.innerHTML = active.map(([k, v]) => 
+                    `<span class="active-filter-tag">${labels[k]}: ${v}<button onclick="clearSingleFilter('${k}')">&times;</button></span>`
+                ).join('');
+                
+                infoBox.style.display = 'flex';
+                const filterText = active.map(([,v]) => v).join(' + ');
+                const suffix = m.filterCount >= 2 ? ' (estimativa)' : '';
+                document.getElementById('filterInfoText').textContent = `${filterText} → ${m.count} respondentes${suffix}`;
+            } else {
+                infoBox.style.display = 'none';
+            }
+        }
+
+        function clearSingleFilter(k) {
+            dashboardFilters[k] = 'all';
+            document.getElementById('filter' + k.charAt(0).toUpperCase() + k.slice(1)).value = 'all';
+            updateDashboard();
+        }
+
+        function initDashboardCharts() {
+            faixaEtariaChart = new Chart(document.getElementById('faixaEtariaChart'), {
+                type: 'bar',
+                data: {
+                    labels: Object.keys(dataFaixaEtaria),
+                    datasets: [{ data: Object.values(dataFaixaEtaria).map(d => d.count), backgroundColor: ['#3B82F6', '#10B981', '#F59E0B', '#EF4444'], borderRadius: 4 }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, grid: { color: '#f3f4f6' } }, x: { grid: { display: false } } } }
+            });
+
+            sexoChart = new Chart(document.getElementById('sexoChart'), {
+                type: 'doughnut',
+                data: { labels: Object.keys(dataSexo), datasets: [{ data: Object.values(dataSexo).map(d => d.count), backgroundColor: ['#3B82F6', '#10B981'], borderWidth: 0 }] },
+                options: { responsive: true, maintainAspectRatio: false, cutout: '60%', plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, padding: 8 } } } }
+            });
+
+            radarChart = new Chart(document.getElementById('radarChart'), {
+                type: 'radar',
+                data: {
+                    labels: ['Apoio', 'Recompensa', 'Conforto', 'Controle', 'Coesão', 'J.Rel', 'J.Proc', 'J.Dist', 'F.Rel', 'F.Tar', 'F.Sit'],
+                    datasets: [
+                        { data: [3.31, 3.13, 3.50, 3.29, 3.48, 3.22, 3.07, 3.01, 3.06, 3.12, 2.89], backgroundColor: 'rgba(59,130,246,0.2)', borderColor: '#3B82F6', borderWidth: 2, pointBackgroundColor: '#3B82F6' },
+                        { data: [3.31, 3.13, 3.50, 3.29, 3.48, 3.22, 3.07, 3.01, 3.06, 3.12, 2.89], backgroundColor: 'rgba(209,213,219,0.2)', borderColor: '#D1D5DB', borderWidth: 1, pointBackgroundColor: '#D1D5DB' }
+                    ]
+                },
+                options: { responsive: true, maintainAspectRatio: false, scales: { r: { beginAtZero: true, max: 5, ticks: { stepSize: 1, font: { size: 10 } }, pointLabels: { font: { size: 10 } } } }, plugins: { legend: { display: false } } }
+            });
+
+            const dv = [3.31, 3.13, 3.50, 3.29, 3.48, 3.10];
+            dimensionsChart = new Chart(document.getElementById('dimensionsChart'), {
+                type: 'bar',
+                data: { labels: ['Apoio', 'Recompensa', 'Conforto', 'Controle', 'Coesão', 'Justiça'], datasets: [{ data: dv, backgroundColor: dv.map(v => v >= 3.5 ? '#10B981' : v >= 3 ? '#F59E0B' : '#EF4444'), borderRadius: 4 }] },
+                options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, max: 5, grid: { color: '#f3f4f6' } }, y: { grid: { display: false } } } }
+            });
+        }
+
+        // Sociogram
+        let sociogramConfig = { groupBy: 'faixaEtaria', metric: 'coesao' };
+
+        function initSociogramControls() {
+            document.getElementById('socioGroupBy').addEventListener('change', function() { sociogramConfig.groupBy = this.value; updateSociogram(); });
+            document.getElementById('socioMetric').addEventListener('change', function() { sociogramConfig.metric = this.value; updateSociogram(); });
+        }
+
+        function initSociogramCharts() {
+            if (socioBarChart) socioBarChart.destroy();
+            socioBarChart = new Chart(document.getElementById('socioBarChart'), { type: 'bar', data: { labels: [], datasets: [{ data: [], backgroundColor: '#3B82F6', borderRadius: 4 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, max: 5, grid: { color: '#f3f4f6' } }, x: { grid: { display: false } } } } });
+
+            if (socioLineChart) socioLineChart.destroy();
+            socioLineChart = new Chart(document.getElementById('socioLineChart'), { type: 'line', data: { labels: [], datasets: [{ data: [], borderColor: '#10B981', borderWidth: 2, pointRadius: 4, fill: false }, { data: [], borderColor: '#D1D5DB', borderWidth: 1, borderDash: [4, 4], pointRadius: 0, fill: false }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, max: 5, grid: { color: '#f3f4f6' } }, x: { grid: { display: false } } } } });
+        }
+
+        function updateSociogram() {
+            const srcMap = { faixaEtaria: dataFaixaEtaria, tempo: dataTempo, sexo: dataSexo };
+            const src = srcMap[sociogramConfig.groupBy] || dataFaixaEtaria;
+            const ml = { coesao: 'Coesão', motivacao: 'Motivação', justica: 'Justiça', apoio: 'Apoio' };
+
+            const labels = Object.keys(src);
+            const values = Object.values(src).map(d => d[sociogramConfig.metric]);
+            const counts = Object.values(src).map(d => d.count);
+            const avg = values.reduce((a, b) => a + b, 0) / values.length;
+
+            document.getElementById('socioMetricLabel').textContent = ml[sociogramConfig.metric];
+            document.getElementById('socioMetricValue').textContent = avg.toFixed(2) + '/5';
+            document.getElementById('socioIntegrationLevel').textContent = avg >= 4 ? 'Alto' : avg >= 3 ? 'Moderado' : 'Baixo';
+            document.getElementById('socioGroupCount').textContent = labels.length;
+
+            if (socioBarChart) {
+                socioBarChart.data.labels = labels;
+                socioBarChart.data.datasets[0].data = values;
+                socioBarChart.data.datasets[0].backgroundColor = values.map(v => v >= 3.5 ? '#10B981' : v >= 3 ? '#F59E0B' : '#EF4444');
+                socioBarChart.update();
+            }
+
+            if (socioLineChart) {
+                const tl = Object.keys(dataTempo), tv = Object.values(dataTempo).map(d => d[sociogramConfig.metric]);
+                socioLineChart.data.labels = tl;
+                socioLineChart.data.datasets[0].data = tv;
+                socioLineChart.data.datasets[1].data = tl.map(() => avg);
+                socioLineChart.update();
+            }
+
+            // Network graph
+            const svg = document.getElementById('networkSvg');
+            const colors = ['#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899'];
+            let html = '';
+            const pos = labels.map((l, i) => {
+                const a = (i / labels.length) * 2 * Math.PI - Math.PI / 2;
+                return { l, v: values[i], c: counts[i], x: 300 + 120 * Math.cos(a), y: 200 + 100 * Math.sin(a) };
+            });
+
+            for (let i = 0; i < pos.length; i++) {
+                for (let j = i + 1; j < pos.length; j++) {
+                    const av = (pos[i].v + pos[j].v) / 2;
+                    html += `<line x1="${pos[i].x}" y1="${pos[i].y}" x2="${pos[j].x}" y2="${pos[j].y}" stroke="#CBD5E1" stroke-width="${av}" opacity="0.3"/>`;
+                }
+            }
+
+            pos.forEach((p, i) => {
+                const r = 10 + p.c / 6;
+                html += `<circle cx="${p.x}" cy="${p.y}" r="${r}" fill="${colors[i % colors.length]}" stroke="white" stroke-width="2"/>`;
+                html += `<text x="${p.x}" y="${p.y + r + 12}" text-anchor="middle" font-size="9" font-weight="600" fill="#374151">${p.l}</text>`;
+                html += `<text x="${p.x}" y="${p.y + 3}" text-anchor="middle" font-size="8" font-weight="bold" fill="white">${p.v.toFixed(1)}</text>`;
+            });
+
+            svg.innerHTML = html;
+
+            document.getElementById('comparisonTableBody').innerHTML = labels.map((l, i) => {
+                const d = values[i] - avg, dp = ((d / avg) * 100).toFixed(1), c = d >= 0 ? '#10B981' : '#EF4444';
+                return `<tr><td><strong>${l}</strong></td><td>${counts[i]}</td><td>${values[i].toFixed(2)}</td><td style="color:${c};font-weight:600">${d >= 0 ? '+' : ''}${dp}%</td></tr>`;
+            }).join('');
+        }
+
+        // Action Plan
+        let actionFilters = { status: 'all', priority: 'all' };
+
+        function initActionPlanFilters() {
+            document.querySelectorAll('#statusFilters .filter-btn-inline').forEach(b => b.addEventListener('click', function() {
+                document.querySelectorAll('#statusFilters .filter-btn-inline').forEach(x => x.classList.remove('active'));
+                this.classList.add('active');
+                actionFilters.status = this.dataset.status;
+                renderActionTable();
+            }));
+            document.querySelectorAll('#priorityFilters .filter-btn-inline').forEach(b => b.addEventListener('click', function() {
+                document.querySelectorAll('#priorityFilters .filter-btn-inline').forEach(x => x.classList.remove('active'));
+                this.classList.add('active');
+                actionFilters.priority = this.dataset.priority;
+                renderActionTable();
+            }));
+        }
+
+        function renderActionTable() {
+            const f = actionData.filter(i => (actionFilters.status === 'all' || i.status === actionFilters.status) && (actionFilters.priority === 'all' || i.prioridade === actionFilters.priority));
+            document.getElementById('tableBody').innerHTML = f.map(i => `<tr><td style="font-weight:600">${i.item}</td><td><div class="truncate">${i.oQue}</div></td><td><span class="badge-priority ${i.prioridade === 'ALTA' ? 'alta' : 'media'}">${i.prioridade}</span></td><td>${i.responsavel}</td><td>${i.inicio}</td><td>${i.entrega}</td><td>${i.valor > 0 ? 'R$ ' + i.valor.toLocaleString('pt-BR') : '-'}</td><td><span class="badge-status ${i.status.toLowerCase().replace(' ', '-')}">${i.status}</span></td></tr>`).join('');
+        }
+    </script>
+</body>
+</html>
